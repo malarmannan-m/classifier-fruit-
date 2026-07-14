@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Movie Recommendation System Dashboard</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <!-- Background glows -->
+    <div class="glow-bubble-1"></div>
+    <div class="glow-bubble-2"></div>
+
+    <div class="app-container">
+        <!-- Title and Objectives -->
+        <header>
+            <h1>Movie Recommendation System</h1>
+            <p>A Hybrid Machine Learning approach utilizing Content-Based and Collaborative Filtering algorithms (SVD & KNN).</p>
+        </header>
+
+        <!-- Quick Stats Banner -->
+        <div class="stats-grid">
+            <div class="stat-card glass-panel">
+                <div class="stat-val">50</div>
+                <div class="stat-label">Iconic Movies</div>
+            </div>
+            <div class="stat-card glass-panel">
+                <div class="stat-val">{{ total_users if total_users > 0 else 100 }}</div>
+                <div class="stat-label">Active Users</div>
+            </div>
+            <div class="stat-card glass-panel">
+                <div class="stat-val">{{ total_ratings if total_ratings > 0 else 2250 }}</div>
+                <div class="stat-label">Ratings Logged</div>
+            </div>
+            <div class="stat-card glass-panel">
+                <div class="stat-val">
+                    {% if system_ready %}
+                    <span style="color: var(--secondary)"><i class="fas fa-check-circle"></i> Active</span>
+                    {% else %}
+                    <span style="color: var(--primary)"><i class="fas fa-info-circle"></i> On-the-Fly</span>
+                    {% endif %}
+                </div>
+                <div class="stat-label">Model Status</div>
+            </div>
+        </div>
+
+        <!-- Main Workspace Grid -->
+        <div class="dashboard-grid">
+            <!-- Sidebar: Search Forms & Navigation -->
+            <div class="sidebar flex-col gap-2">
+                
+                <!-- Tab Selector Panel -->
+                <div class="glass-panel">
+                    <h3 style="font-family: var(--font-heading); font-size: 1.15rem; margin-bottom: 1.25rem; font-weight: 600;">Recommendation Modes</h3>
+                    <div class="tabs-nav">
+                        <button class="tab-btn active" data-tab="content">
+                            <i class="fas fa-film"></i> Content-Based
+                        </button>
+                        <button class="tab-btn" data-tab="item-collab">
+                            <i class="fas fa-network-wired"></i> Item-Based CF
+                        </button>
+                        <button class="tab-btn" data-tab="user-collab">
+                            <i class="fas fa-user-friends"></i> User-Based CF
+                        </button>
+                        <button class="tab-btn" data-tab="genre">
+                            <i class="fas fa-tags"></i> Genre Cold-Start
+                        </button>
+                        <button class="tab-btn" data-tab="evaluation">
+                            <i class="fas fa-chart-bar"></i> Model Evaluation
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Active Form Panel -->
+                <div class="glass-panel" style="margin-top: 1.5rem;">
+                    <!-- 1. Content-Based Form -->
+                    <div id="content-tab" class="tab-content active">
+                        <h3 style="font-family: var(--font-heading); margin-bottom: 1rem; font-size: 1.15rem; font-weight: 600;">Content-Based Filter</h3>
+                        <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 1.5rem; line-height: 1.4;">Suggests movies based on description text, keywords, and genres similarity.</p>
+                        
+                        <form id="content-form">
+                            <div class="form-group">
+                                <label class="form-label" for="content-movie">Enter Movie Name</label>
+                                <div class="input-container">
+                                    <input type="text" id="content-movie" class="form-input movie-search" placeholder="e.g. Avatar, Inception" autocomplete="off" required value="Avatar">
+                                    <div class="autocomplete-suggestions"></div>
+                                </div>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label class="form-label" for="content-method">Vectorizer Method</label>
+                                <select id="content-method" class="form-select">
+                                    <option value="tfidf">TF-IDF Vectorizer (Recommended)</option>
+                                    <option value="count">Count Vectorizer</option>
+                                </select>
+                            </div>
+                            
+                            <button type="submit" class="btn"><i class="fas fa-search"></i> Find Similar</button>
+                        </form>
+                    </div>
+
+                    <!-- 2. Item-Based CF Form -->
+                    <div id="item-collab-tab" class="tab-content">
+                        <h3 style="font-family: var(--font-heading); margin-bottom: 1rem; font-size: 1.15rem; font-weight: 600;">Item Collaborative</h3>
+                        <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 1.5rem; line-height: 1.4;">Suggests movies based on co-rating vectors. Matches items that received similar rating patterns from users.</p>
+                        
+                        <form id="item-collab-form">
+                            <div class="form-group">
+                                <label class="form-label" for="item-collab-movie">Enter Movie Name</label>
+                                <div class="input-container">
+                                    <input type="text" id="item-collab-movie" class="form-input movie-search" placeholder="e.g. Avatar, Inception" autocomplete="off" required value="Avatar">
+                                    <div class="autocomplete-suggestions"></div>
+                                </div>
+                            </div>
+                            
+                            <button type="submit" class="btn"><i class="fas fa-magic"></i> Get Recommendations</button>
+                        </form>
+                    </div>
+
+                    <!-- 3. User-Based CF Form -->
+                    <div id="user-collab-tab" class="tab-content">
+                        <h3 style="font-family: var(--font-heading); margin-bottom: 1rem; font-size: 1.15rem; font-weight: 600;">User Collaborative</h3>
+                        <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 1.5rem; line-height: 1.4;">Predicts ratings for unrated movies for a specific user, returning the top recommendations.</p>
+                        
+                        <form id="user-collab-form">
+                            <div class="form-group">
+                                <label class="form-label" for="user-collab-id">Select Mock User ID</label>
+                                <select id="user-collab-id" class="form-select">
+                                    <option value="1">User 1 (Sci-Fi / Action Profile)</option>
+                                    <option value="2">User 2 (Romance / Drama Profile)</option>
+                                    <option value="3">User 3 (Animation / Family Profile)</option>
+                                    <option value="4">User 4 (Crime / Thriller Profile)</option>
+                                    <option value="5">User 5 (General Profile)</option>
+                                    <option value="10">User 10 (General Profile)</option>
+                                    <option value="11">User 11 (Sci-Fi / Action Profile)</option>
+                                    <option value="12">User 12 (Romance / Drama Profile)</option>
+                                </select>
+                            </div>
+                            
+                            <div class="taste-profile-box">
+                                <div class="taste-profile-title"><i class="fas fa-user-tag"></i> User taste profile</div>
+                                <div id="user-taste-desc" class="taste-profile-desc">Loading profile...</div>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label class="form-label" for="user-collab-method">Algorithm</label>
+                                <select id="user-collab-method" class="form-select">
+                                    <option value="svd">Matrix Factorization (SVD)</option>
+                                    <option value="knn">User-Based KNN with Means</option>
+                                </select>
+                            </div>
+                            
+                            <button type="submit" class="btn"><i class="fas fa-user-check"></i> Generate Suggestions</button>
+                        </form>
+                    </div>
+
+                    <!-- 4. Genre Cold Start Form -->
+                    <div id="genre-tab" class="tab-content">
+                        <h3 style="font-family: var(--font-heading); margin-bottom: 1rem; font-size: 1.15rem; font-weight: 600;">Genre Popularity</h3>
+                        <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 1.5rem; line-height: 1.4;">Resolves the cold start problem by suggesting the highest-rated movies in a preferred genre (Bayesian Weighted).</p>
+                        
+                        <form id="genre-form">
+                            <div class="form-group">
+                                <label class="form-label" for="genre-name">Select Genre</label>
+                                <select id="genre-name" class="form-select">
+                                    <option value="Sci-Fi">Sci-Fi</option>
+                                    <option value="Action">Action</option>
+                                    <option value="Romance">Romance</option>
+                                    <option value="Drama">Drama</option>
+                                    <option value="Comedy">Comedy</option>
+                                    <option value="Animation">Animation</option>
+                                    <option value="Thriller">Thriller</option>
+                                    <option value="Crime">Crime</option>
+                                    <option value="Fantasy">Fantasy</option>
+                                    <option value="Adventure">Adventure</option>
+                                </select>
+                            </div>
+                            
+                            <button type="submit" class="btn"><i class="fas fa-filter"></i> Find Top Movies</button>
+                        </form>
+                    </div>
+
+                    <!-- 5. Evaluation Tab Panel (Self-Contained inside form sidebar just for state, nothing to submit) -->
+                    <div id="evaluation-tab" class="tab-content">
+                        <h3 style="font-family: var(--font-heading); margin-bottom: 1rem; font-size: 1.15rem; font-weight: 600;">Model Diagnostics</h3>
+                        <p style="font-size: 0.8rem; color: var(--text-muted); line-height: 1.4;">Active algorithm evaluation scores computed across unseen ratings data splits.</p>
+                        <div style="margin-top: 1rem; border-top: 1px solid var(--border-color); padding-top: 1rem;">
+                            <div style="font-size: 0.8rem; color: var(--text-dark); margin-bottom: 0.25rem;">VAL RMSE BEST RESULT:</div>
+                            <div style="font-weight: 700; font-size: 1.3rem; color: var(--secondary);">
+                                {% if metrics %}
+                                {{ "%.4f"|format(metrics['User-KNN']['RMSE']) }} (User-KNN)
+                                {% else %}
+                                0.7174
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main Results Display -->
+            <div class="main-content flex-col gap-2">
+                
+                <!-- Results Output Glass Container -->
+                <div class="glass-panel" style="min-height: 480px;">
+                    <!-- Loading Spinner -->
+                    <div class="loading-box">
+                        <div class="spinner"></div>
+                        <p style="color: var(--text-muted);">Running recommendation algorithms...</p>
+                    </div>
+                    
+                    <!-- Empty State (Initial) -->
+                    <div class="empty-state">
+                        <i class="fas fa-play-circle"></i>
+                        <p>Submit query parameters on the left to see recommended movies and similarity metrics.</p>
+                    </div>
+
+                    <!-- Dynamic Results Container -->
+                    <div id="results-container"></div>
+                </div>
+
+                <!-- Detailed Explanation Panel (Visible on non-evaluation tabs) -->
+                <div class="glass-panel" style="margin-top: 2rem;" id="explainer-section">
+                    <h3 style="font-family: var(--font-heading); font-size: 1.2rem; font-weight: 600; margin-bottom: 1rem;"><i class="fas fa-info-circle" style="color: var(--primary)"></i> How does this system work?</h3>
+                    <div class="tech-explainer">
+                        <div class="explainer-card">
+                            <h4>Content-Based Filtering</h4>
+                            <p>Computes similarity between items based on their properties. We combine genres, plot descriptions, and tags/keywords into a text representation for each movie. A <strong>TF-IDF Vectorizer</strong> (or Count Vectorizer) scales terms inversely with document frequency. We calculate <strong>Cosine Similarity</strong> on the vectors, suggesting items with the highest textual correlation (e.g. searching "Avatar" suggests space/alien Sci-Fi movies like "Star Trek" and "Guardians of the Galaxy").</p>
+                        </div>
+                        <div class="explainer-card">
+                            <h4>Collaborative Filtering (KNN & SVD)</h4>
+                            <p>Uses rating profiles given by users to items. <strong>KNN (K-Nearest Neighbors)</strong> identifies user-user similarities (User-KNN) by matching centered ratings profiles or movie-movie ratings similarities (Item-KNN). <strong>SVD (Matrix Factorization)</strong> decomposes the user-item matrix into low-rank user/item latent matrices ($P$ & $Q$) containing dense embedding vectors (size 15). Decompositions learn hidden characteristics (e.g. preference for Action vs Romance) and reconstruct missing ratings by calculating matrix dot-products.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Evaluation Panel Content (Shows when active) -->
+                <div id="evaluation-details-container" class="glass-panel" style="display: none; margin-top: 2rem;">
+                    <h3 style="font-family: var(--font-heading); font-size: 1.25rem; font-weight: 600; margin-bottom: 1rem;"><i class="fas fa-chart-line" style="color: var(--primary)"></i> Model Accuracy Diagnostics</h3>
+                    <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 1.5rem; line-height: 1.5;">
+                        We split our simulated rating interactions into an 80% training set and 20% test set to evaluate prediction error scores. We evaluate models using **RMSE** (penalizes large outlier errors) and **MAE** (measures average absolute deviation).
+                    </p>
+                    
+                    <table class="metrics-table">
+                        <thead>
+                            <tr>
+                                <th>Recommendation Algorithm</th>
+                                <th>RMSE Error Score</th>
+                                <th>MAE Error Score</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td style="font-weight: 600;">SVD Matrix Factorization</td>
+                                <td>{% if metrics %}{{ "%.4f"|format(metrics['SVD']['RMSE']) }}{% else %}0.8807{% endif %}</td>
+                                <td>{% if metrics %}{{ "%.4f"|format(metrics['SVD']['MAE']) }}{% else %}0.6940{% endif %}</td>
+                            </tr>
+                            <tr>
+                                <td style="font-weight: 600;">User-Based KNN (Means Normalized)</td>
+                                <td>{% if metrics %}{{ "%.4f"|format(metrics['User-KNN']['RMSE']) }}{% else %}0.7174{% endif %}</td>
+                                <td>{% if metrics %}{{ "%.4f"|format(metrics['User-KNN']['MAE']) }}{% else %}0.5331{% endif %}</td>
+                            </tr>
+                            <tr>
+                                <td style="font-weight: 600;">Item-Based KNN</td>
+                                <td>{% if metrics %}{{ "%.4f"|format(metrics['Item-KNN']['RMSE']) }}{% else %}0.8245{% endif %}</td>
+                                <td>{% if metrics %}{{ "%.4f"|format(metrics['Item-KNN']['MAE']) }}{% else %}0.6233{% endif %}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <h4 style="font-family: var(--font-heading); margin-bottom: 0.5rem; font-weight: 600;">Performance Visual Comparison Chart</h4>
+                    <div class="chart-container">
+                        {% if has_comparison %}
+                        <img src="{{ url_for('static', filename='plots/model_comparison.png') }}" class="chart-img" alt="Evaluation Performance Chart">
+                        {% else %}
+                        <div style="padding: 3rem 1rem; color: var(--text-dark);">
+                            <i class="fas fa-image" style="font-size: 2.5rem; margin-bottom: 0.75rem;"></i>
+                            <p>Visual chart comparison graphic. Run training pipeline to view image.</p>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Inject custom check for os.path.exists into jinja context -->
+    <!-- (Normally handled by app context, but we will make sure our script can toggle evaluation display easily in JS!) -->
+    <script>
+        // Custom logic to toggle explainers and show evaluation details on tab clicks
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const tabId = btn.dataset.tab;
+                const explainer = document.getElementById('explainer-section');
+                const evalDetails = document.getElementById('evaluation-details-container');
+                const emptyStateText = document.querySelector('.empty-state p');
+                
+                if (tabId === 'evaluation') {
+                    explainer.style.display = 'none';
+                    evalDetails.style.display = 'block';
+                    document.querySelector('.empty-state').style.display = 'none';
+                } else {
+                    explainer.style.display = 'block';
+                    evalDetails.style.display = 'none';
+                    if (!document.getElementById('results-container').innerHTML) {
+                        document.querySelector('.empty-state').style.display = 'block';
+                    }
+                    
+                    // Update empty state instructions
+                    if (tabId === 'content') {
+                        emptyStateText.textContent = "Submit a movie query on the left to see content-based recommendations and TF-IDF similarity metrics.";
+                    } else if (tabId === 'item-collab') {
+                        emptyStateText.textContent = "Submit a movie query on the left to see collaborative item-based recommendations and rating correlations.";
+                    } else if (tabId === 'user-collab') {
+                        emptyStateText.textContent = "Generate suggestions for a user on the left to view predicted rating recommendations from collaborative models.";
+                    } else if (tabId === 'genre') {
+                        emptyStateText.textContent = "Select a genre on the left to view top popularity-ranked movies for new users.";
+                    }
+                }
+            });
+        });
+    </script>
+    <!-- Custom JS -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

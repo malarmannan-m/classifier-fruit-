@@ -1,0 +1,24 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# Large binary models and pickles
+*.keras
+*.pkl
+model/fruit_classifier.keras
+model/*.pkl
+
+# Dataset image directories (OneDrive offline files)
+dataset/train/
+dataset/test/
+
+# OS files
+.DS_Store
+Thumbs.db
